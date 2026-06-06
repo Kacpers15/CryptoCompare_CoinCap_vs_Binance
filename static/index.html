@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Crypto Compare — CoinCap vs Binance</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Crypto Compare</h1>
+    <p class="subtitle">Porownanie historycznych cen kryptowalut: CoinCap vs Binance</p>
+    <div id="user-bar" class="user-bar hidden">
+      Zalogowano jako <strong id="who"></strong>
+      <button id="logout" class="btn-ghost">Wyloguj</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- LOGOWANIE -->
+    <section id="auth-section" class="card">
+      <div class="tabs">
+        <button class="tab active" data-tab="login">Logowanie</button>
+        <button class="tab" data-tab="register">Rejestracja</button>
+      </div>
+      <form id="auth-form">
+        <label>Nazwa uzytkownika
+          <input id="username" type="text" autocomplete="username" required />
+        </label>
+        <label>Haslo
+          <input id="password" type="password" autocomplete="current-password" required />
+        </label>
+        <button class="btn-primary" type="submit" id="auth-submit">Zaloguj</button>
+      </form>
+      <p id="auth-msg" class="msg"></p>
+    </section>
+
+    <!-- APLIKACJA -->
+    <section id="app-section" class="hidden">
+      <div class="card">
+        <h2>1. Parametry porownania</h2>
+        <div class="grid">
+          <label>Kryptowaluta
+            <select id="asset"></select>
+          </label>
+          <label>Interwal
+            <select id="interval">
+              <option value="d1">dzienny (d1)</option>
+              <option value="h12">12h</option>
+              <option value="h6">6h</option>
+              <option value="h1">1h</option>
+              <option value="m30">30m</option>
+              <option value="m15">15m</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="mode-switch">
+          <label><input type="radio" name="mode" value="event" checked /> Wokol wydarzenia</label>
+          <label><input type="radio" name="mode" value="range" /> Zakres dat</label>
+        </div>
+
+        <div id="event-mode" class="grid">
+          <label>Wydarzenie
+            <select id="event"></select>
+          </label>
+          <label>Okno +/- dni
+            <input id="window" type="number" value="7" min="1" max="60" />
+          </label>
+        </div>
+
+        <div id="range-mode" class="grid hidden">
+          <label>Data od
+            <input id="start" type="date" />
+          </label>
+          <label>Data do
+            <input id="end" type="date" />
+          </label>
+        </div>
+
+        <button class="btn-primary" id="run">Porownaj</button>
+        <p id="compare-msg" class="msg"></p>
+      </div>
+
+      <div id="results" class="card hidden">
+        <h2>2. Wynik</h2>
+        <p id="result-title" class="result-title"></p>
+        <div id="stats" class="stats"></div>
+        <canvas id="chart" height="110"></canvas>
+
+        <h3>3. Eksport i zapis</h3>
+        <div class="actions">
+          <button class="btn-ghost" id="export-json">Eksport JSON</button>
+          <button class="btn-ghost" id="export-xml">Eksport XML</button>
+          <label class="inline">Poziom izolacji
+            <select id="isolation"></select>
+          </label>
+          <button class="btn-primary" id="save-db">Zapisz do bazy</button>
+        </div>
+        <p id="export-msg" class="msg"></p>
+
+        <details class="data-table">
+          <summary>Pokaz tabele danych (<span id="row-count">0</span> punktow)</summary>
+          <div class="table-wrap">
+            <table id="table">
+              <thead>
+                <tr><th>Czas</th><th>CoinCap (USD)</th><th>Binance (USD)</th><th>Roznica</th><th>Roznica %</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2>Zapisane porownania (z bazy)</h2>
+        <button class="btn-ghost" id="refresh-saved">Odswiez</button>
+        <ul id="saved-list" class="saved-list"></ul>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
