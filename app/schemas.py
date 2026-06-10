@@ -43,9 +43,15 @@ class PricePoint(BaseModel):
 class ComparisonStats(BaseModel):
     points: int
     matched_points: int
+    match_rate_pct: Optional[float] = None
     avg_abs_diff: Optional[float] = None
     avg_pct_diff: Optional[float] = None
+    min_abs_diff: Optional[float] = None
+    min_abs_diff_date: Optional[str] = None
     max_abs_diff: Optional[float] = None
+    max_abs_diff_date: Optional[str] = None
+    max_pct_diff: Optional[float] = None
+    max_pct_diff_date: Optional[str] = None
     coincap_avg: Optional[float] = None
     binance_avg: Optional[float] = None
 

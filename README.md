@@ -33,7 +33,31 @@ Dostęp do operacji chroniony jest **tokenem JWT**.
 ## Wymagania wstępne
 
 - Python 3.11+ (zalecane 3.12/3.13; działa też na 3.14)
+- **XAMPP** z uruchomionym **MySQL** (domyślnie port 3306, user `root`, puste hasło)
 - Darmowy klucz API CoinCap z https://pro.coincap.io (Dashboard → API Keys)
+
+### Baza MySQL (XAMPP)
+
+1. Uruchom **Apache** i **MySQL** w panelu XAMPP.
+2. Utwórz bazę `crypto` — w **phpMyAdmin** (http://localhost/phpmyadmin) wklej zawartość pliku `scripts/init_mysql.sql`, albo w terminalu:
+
+```bash
+mysql -u root < scripts/init_mysql.sql
+```
+
+3. W pliku `.env` ustaw (domyślnie już tak jest):
+
+```
+DATABASE_URL=mysql+pymysql://root:@localhost:3306/crypto?charset=utf8mb4
+```
+
+Jeśli w XAMPP ustawiłeś hasło dla `root`, użyj:
+
+```
+DATABASE_URL=mysql+pymysql://root:TWOJE_HASLO@localhost:3306/crypto?charset=utf8mb4
+```
+
+Przy pierwszym starcie aplikacja sama utworzy tabele (`users`, `comparisons`).
 
 ### Uruchomienie — Windows
 
@@ -93,7 +117,7 @@ uvicorn app.main:app --reload
 > **WAŻNE:** w pliku `.env` musisz ustawić `COINCAP_API_KEY`
 > (darmowy klucz z https://pro.coincap.io). CoinCap działa na
 > `rest.coincap.io/v3` i wymaga klucza. Binance działa bez klucza.
-> Opcjonalnie zmień też `SECRET_KEY` i `DATABASE_URL`.
+> Opcjonalnie zmień też `SECRET_KEY`. `DATABASE_URL` domyślnie wskazuje na MySQL w XAMPP.
 
 Aplikacja: http://127.0.0.1:8000
 Dokumentacja API (Swagger): http://127.0.0.1:8000/docs
@@ -128,39 +152,26 @@ Dokumentacja API (Swagger): http://127.0.0.1:8000/docs
 
 Poziom izolacji ustawiany jest na połączeniu przez
 `execution_options(isolation_level=...)` w `app/database.py`
-(funkcja `db_with_isolation`).
+(funkcja `db_with_isolation`). MySQL (domyślna baza w XAMPP) obsługuje
+wszystkie cztery poziomy: READ UNCOMMITTED, READ COMMITTED, REPEATABLE READ
+i SERIALIZABLE.
 
-> **Uwaga:** SQLite (domyślna baza) realnie obsługuje tylko `SERIALIZABLE`
-> i `READ UNCOMMITTED`. Pozostałe wybrane poziomy są na SQLite automatycznie
-> mapowane na `SERIALIZABLE` (funkcja `fix_isolation_level` w
-> `app/database.py`), a w rekordzie zapisywany jest poziom *żądany*.
-> Aby zademonstrować pełne, rzeczywiste zachowanie czterech poziomów,
-> ustaw w `.env` bazę PostgreSQL:
->
-> ```
-> DATABASE_URL=postgresql+psycopg://user:haslo@localhost:5432/crypto
-> ```
->
-> i doinstaluj sterownik: `pip install "psycopg[binary]"`.
+## Dokumentacja projektu
+
+Szczegółowy opis architektury, mapowanie wymagań na kod i uzasadnienie decyzji:
+→ **[projekt.md](projekt.md)**
 
 ## Struktura projektu
 
 ```
 app/
-  main.py         # start aplikacji
-  config.py       # ustawienia z .env
-  database.py     # baza + poziomy izolacji
-  models.py       # tabele (User, Comparison)
-  schemas.py      # modele danych API
-  security.py     # hasla, JWT, logowanie
-  routes.py       # wszystkie endpointy
-  data.py         # lista krypto i wydarzen
-  clients.py      # pobieranie danych z CoinCap i Binance
-  comparison.py   # logika porownania
-  export.py       # eksport JSON / XML
-static/           # frontend
+  main.py, config.py, database.py, models.py, schemas.py
+  security.py, routes.py, data.py, clients.py
+  comparison.py, export.py
+static/           # frontend (HTML, JS, CSS)
 scripts/
-  smoke_test.py   # test dymny
+  init_mysql.sql  # utworzenie bazy w XAMPP
+projekt.md        # pelna dokumentacja do oddania
 ```
 
 ## Najczęstsze problemy

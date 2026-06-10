@@ -112,6 +112,7 @@ def save(payload: SaveRequest, user: User = Depends(get_current_user)):
         session.add(row)
         session.flush()
         row_id = row.id
+        created_at = row.created_at.isoformat() if row.created_at else ""
 
     return ComparisonSummary(
         id=row_id,
@@ -122,7 +123,7 @@ def save(payload: SaveRequest, user: User = Depends(get_current_user)):
         end_date=result.end_date,
         event_label=result.event_label,
         isolation_level=level,
-        created_at="",
+        created_at=created_at,
     )
 
 

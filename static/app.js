@@ -183,14 +183,26 @@ function renderResult(res) {
     (res.event_label ? ` • ${res.event_label}` : "");
 
   const s = res.stats;
+  const withDate = (value, dateKey, suffix = "") => {
+    const date = s[dateKey];
+    if (value === null || value === undefined) return "—";
+    const text = fmt(value) + suffix;
+    return date
+      ? `${text} <span class="stat-date">(${formatDate(date)})</span>`
+      : text;
+  };
+
   $("stats").innerHTML = [
-    statCard("Punktow", s.points),
-    statCard("Wspolnych", s.matched_points),
+    statCard("Punktow czasowych", s.points),
+    statCard("Identyczna cena", s.matched_points),
+    statCard("Zgodnosc cen", s.match_rate_pct !== null ? fmt(s.match_rate_pct) + "%" : "—"),
     statCard("Sr. roznica", fmt(s.avg_abs_diff)),
     statCard("Sr. roznica %", s.avg_pct_diff !== null ? fmt(s.avg_pct_diff) + "%" : "—"),
-    statCard("Maks. roznica", fmt(s.max_abs_diff)),
-    statCard("CoinCap śr.", fmt(s.coincap_avg)),
-    statCard("Binance śr.", fmt(s.binance_avg)),
+    statCard("Min. roznica", withDate(s.min_abs_diff, "min_abs_diff_date")),
+    statCard("Maks. roznica", withDate(s.max_abs_diff, "max_abs_diff_date")),
+    statCard("Maks. roznica %", withDate(s.max_pct_diff, "max_pct_diff_date", "%")),
+    statCard("CoinCap sr.", fmt(s.coincap_avg)),
+    statCard("Binance sr.", fmt(s.binance_avg)),
   ].join("");
 
   const tbody = $("table").querySelector("tbody");
