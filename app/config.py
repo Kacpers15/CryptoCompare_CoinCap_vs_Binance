@@ -1,25 +1,14 @@
-from functools import lru_cache
+import os
+from dotenv import load_dotenv
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
+load_dotenv()
 
+SECRET_KEY = os.getenv("SECRET_KEY", "zmien-mnie-na-bardzo-tajny-losowy-klucz")
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
+JWT_ALGORITHM = "HS256"
 
-class Settings(BaseSettings):
-    """Konfiguracja aplikacji wczytywana ze zmiennych srodowiskowych / pliku .env."""
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./crypto.db")
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
-
-    secret_key: str = "zmien-mnie-na-bardzo-tajny-losowy-klucz"
-    access_token_expire_minutes: int = 60
-    jwt_algorithm: str = "HS256"
-
-    database_url: str = "sqlite:///./crypto.db"
-
-    coincap_api_key: str = ""
-    coincap_base_url: str = "https://rest.coincap.io/v3"
-
-    binance_base_url: str = "https://data-api.binance.vision"
-
-
-@lru_cache
-def get_settings() -> Settings:
-    return Settings()
+COINCAP_API_KEY = os.getenv("COINCAP_API_KEY", "")
+COINCAP_BASE_URL = os.getenv("COINCAP_BASE_URL", "https://rest.coincap.io/v3")
+BINANCE_BASE_URL = os.getenv("BINANCE_BASE_URL", "https://data-api.binance.vision")

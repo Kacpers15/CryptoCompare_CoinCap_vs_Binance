@@ -1,20 +1,20 @@
 from datetime import date
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 
-# ---------- Auth ----------
 class UserCreate(BaseModel):
-    username: str = Field(min_length=3, max_length=64)
-    password: str = Field(min_length=4, max_length=128)
+    username: str
+    password: str
 
 
 class UserOut(BaseModel):
     id: int
     username: str
 
-    model_config = {"from_attributes": True}
+    class Config:
+        from_attributes = True
 
 
 class Token(BaseModel):
@@ -22,19 +22,14 @@ class Token(BaseModel):
     token_type: str = "bearer"
 
 
-# ---------- Porownanie ----------
 class CompareRequest(BaseModel):
-    asset: str = Field(default="bitcoin", description="Identyfikator CoinCap, np. 'bitcoin'")
-    symbol: str = Field(default="BTCUSDT", description="Symbol pary na Binance, np. 'BTCUSDT'")
-    interval: str = Field(default="d1", description="Interwal CoinCap (m1..d1); mapowany na Binance")
-
-    # Opcja 1: jawny zakres dat
+    asset: str = "bitcoin"
+    symbol: str = "BTCUSDT"
+    interval: str = "d1"
     start_date: Optional[date] = None
     end_date: Optional[date] = None
-
-    # Opcja 2: wydarzenie +- okno dni
     event_id: Optional[str] = None
-    window_days: int = Field(default=7, ge=1, le=60)
+    window_days: int = 7
 
 
 class PricePoint(BaseModel):
@@ -68,10 +63,7 @@ class CompareResult(BaseModel):
 
 class SaveRequest(BaseModel):
     result: CompareResult
-    isolation_level: str = Field(
-        default="READ COMMITTED",
-        description="READ UNCOMMITTED | READ COMMITTED | REPEATABLE READ | SERIALIZABLE",
-    )
+    isolation_level: str = "READ COMMITTED"
 
 
 class ComparisonSummary(BaseModel):

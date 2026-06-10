@@ -128,11 +128,11 @@ Dokumentacja API (Swagger): http://127.0.0.1:8000/docs
 
 Poziom izolacji ustawiany jest na połączeniu przez
 `execution_options(isolation_level=...)` w `app/database.py`
-(funkcja `session_with_isolation`).
+(funkcja `db_with_isolation`).
 
 > **Uwaga:** SQLite (domyślna baza) realnie obsługuje tylko `SERIALIZABLE`
 > i `READ UNCOMMITTED`. Pozostałe wybrane poziomy są na SQLite automatycznie
-> mapowane na `SERIALIZABLE` (funkcja `effective_isolation_level` w
+> mapowane na `SERIALIZABLE` (funkcja `fix_isolation_level` w
 > `app/database.py`), a w rekordzie zapisywany jest poziom *żądany*.
 > Aby zademonstrować pełne, rzeczywiste zachowanie czterech poziomów,
 > ustaw w `.env` bazę PostgreSQL:
@@ -147,25 +147,20 @@ Poziom izolacji ustawiany jest na połączeniu przez
 
 ```
 app/
-  main.py            # punkt wejścia FastAPI
-  config.py          # konfiguracja (.env)
-  database.py        # silnik ORM + poziomy izolacji
-  models.py          # modele ORM (User, Comparison)
-  schemas.py         # modele Pydantic (API)
-  security.py        # hasła + JWT
-  deps.py            # zależność uwierzytelniania
-  routers/
-    auth.py          # rejestracja / logowanie
-    compare.py       # porównanie, eksport, zapis
-  services/
-    clients.py       # klienci CoinCap + Binance
-    comparison.py    # logika porównania
-    assets.py        # lista kryptowalut
-    events.py        # słownik wydarzeń
-    exporter.py      # eksport JSON / XML
-static/              # frontend (HTML/CSS/JS)
+  main.py         # start aplikacji
+  config.py       # ustawienia z .env
+  database.py     # baza + poziomy izolacji
+  models.py       # tabele (User, Comparison)
+  schemas.py      # modele danych API
+  security.py     # hasla, JWT, logowanie
+  routes.py       # wszystkie endpointy
+  data.py         # lista krypto i wydarzen
+  clients.py      # pobieranie danych z CoinCap i Binance
+  comparison.py   # logika porownania
+  export.py       # eksport JSON / XML
+static/           # frontend
 scripts/
-  smoke_test.py      # test dymny całego potoku
+  smoke_test.py   # test dymny
 ```
 
 ## Najczęstsze problemy

@@ -167,10 +167,19 @@ function fmt(n) {
   return Number(n).toLocaleString("pl-PL", { maximumFractionDigits: 4 });
 }
 
+/** Konwertuje timestamp API (YYYY-MM-DD lub YYYY-MM-DD HH:MM) na DD.MM.YYYY. */
+function formatDate(ts) {
+  if (!ts) return "";
+  const datePart = String(ts).split(" ")[0];
+  const [y, m, d] = datePart.split("-");
+  if (!y || !m || !d) return ts;
+  return `${d}.${m}.${y}`;
+}
+
 function renderResult(res) {
   $("results").classList.remove("hidden");
   $("result-title").textContent =
-    `${res.asset} / ${res.symbol} • ${res.start_date} → ${res.end_date}` +
+    `${res.asset} / ${res.symbol} • ${formatDate(res.start_date)} → ${formatDate(res.end_date)}` +
     (res.event_label ? ` • ${res.event_label}` : "");
 
   const s = res.stats;
@@ -188,7 +197,7 @@ function renderResult(res) {
   tbody.innerHTML = res.series
     .map(
       (p) =>
-        `<tr><td>${p.timestamp}</td><td>${fmt(p.coincap_price)}</td><td>${fmt(
+        `<tr><td>${formatDate(p.timestamp)}</td><td>${fmt(p.coincap_price)}</td><td>${fmt(
           p.binance_price
         )}</td><td>${fmt(p.abs_diff)}</td><td>${p.pct_diff !== null ? fmt(p.pct_diff) + "%" : "—"}</td></tr>`
     )
@@ -199,7 +208,7 @@ function renderResult(res) {
 }
 
 function drawChart(res) {
-  const labels = res.series.map((p) => p.timestamp);
+  const labels = res.series.map((p) => formatDate(p.timestamp));
   const cc = res.series.map((p) => p.coincap_price);
   const bn = res.series.map((p) => p.binance_price);
   if (chart) chart.destroy();
@@ -216,7 +225,16 @@ function drawChart(res) {
       responsive: true,
       plugins: { legend: { labels: { color: "#e8ecf6" } } },
       scales: {
-        x: { ticks: { color: "#9aa3c0", maxTicksLimit: 8 }, grid: { color: "#2c3454" } },
+        x: {
+          ticks: {
+            color: "#9aa3c0",
+            maxTicksLimit: 7,
+            maxRotation: 0,
+            minRotation: 0,
+            autoSkip: true,
+          },
+          grid: { color: "#2c3454" },
+        },
         y: { ticks: { color: "#9aa3c0" }, grid: { color: "#2c3454" } },
       },
     },
