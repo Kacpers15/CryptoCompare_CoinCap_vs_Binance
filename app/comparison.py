@@ -1,7 +1,9 @@
-from datetime import datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
+
+from sqlalchemy.orm import Session
 
 from . import clients
-from .data import EVENTS, get_asset
+from .data import get_asset, get_event
 from .schemas import CompareRequest, CompareResult, ComparisonStats, PricePoint
 
 
@@ -11,12 +13,12 @@ def date_to_ms(d, end_of_day=False):
     return int(dt.timestamp() * 1000)
 
 
-def get_date_range(req):
+def get_date_range(req, db: Session):
     if req.event_id:
-        event = EVENTS.get(req.event_id)
+        event = get_event(db, req.event_id)
         if not event:
             raise ValueError(f"Nieznane wydarzenie: {req.event_id}")
-        center = event["date"]
+        center = date.fromisoformat(event["date"])
         return (
             center - timedelta(days=req.window_days),
             center + timedelta(days=req.window_days),
@@ -41,8 +43,8 @@ def same_price(cc, bn):
     return round(cc, 4) == round(bn, 4)
 
 
-async def compare_prices(req):
-    start, end, label = get_date_range(req)
+async def compare_prices(req, db: Session):
+    start, end, label = get_date_range(req, db)
     start_ms = date_to_ms(start)
     end_ms = date_to_ms(end, end_of_day=True)
 
@@ -50,7 +52,7 @@ async def compare_prices(req):
     binance = await clients.fetch_binance(req.symbol, req.interval, start_ms, end_ms)
 
     if not coincap and not binance:
-        asset_info = get_asset(req.asset)
+        asset_info = get_asset(db, req.asset)
         name = asset_info["name"] if asset_info else req.asset
         raise ValueError(f"Brak danych w tym okresie czasu dla {name}")
 
@@ -133,6 +135,7 @@ async def compare_prices(req):
         interval=req.interval,
         start_date=start.isoformat(),
         end_date=end.isoformat(),
+        event_id=req.event_id,
         event_label=label,
         stats=stats,
         series=series,

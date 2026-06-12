@@ -62,6 +62,7 @@ class CompareResult(BaseModel):
     interval: str
     start_date: str
     end_date: str
+    event_id: Optional[str] = None
     event_label: Optional[str] = None
     stats: ComparisonStats
     series: list[PricePoint]

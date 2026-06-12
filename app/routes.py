@@ -3,11 +3,11 @@ import json
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from . import export
 from .comparison import compare_prices
-from .data import ASSETS, get_asset, get_events_list
+from .data import comparison_summary, get_asset, get_assets_list, get_events_list, resolve_comparison_refs
 from .database import ISOLATION_LEVELS, db_with_isolation, get_db
 from .models import Comparison, User
 from .schemas import CompareRequest, CompareResult, ComparisonSummary, SaveRequest, Token, UserCreate, UserOut
@@ -45,13 +45,13 @@ def me(user: User = Depends(get_current_user)):
 # --- slowniki ---
 
 @router.get("/assets")
-def assets():
-    return ASSETS
+def assets(db: Session = Depends(get_db)):
+    return get_assets_list(db)
 
 
 @router.get("/events")
-def events():
-    return get_events_list()
+def events(db: Session = Depends(get_db)):
+    return get_events_list(db)
 
 
 @router.get("/isolation-levels")
@@ -62,12 +62,17 @@ def isolation_levels():
 # --- porownanie ---
 
 @router.post("/compare", response_model=CompareResult)
-async def compare(req: CompareRequest, user: User = Depends(get_current_user)):
-    asset = get_asset(req.asset)
-    if asset:
-        req.symbol = asset["symbol"]
+async def compare(
+    req: CompareRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    asset = get_asset(db, req.asset)
+    if not asset:
+        raise HTTPException(status_code=422, detail=f"Nieznany asset: {req.asset}")
+    req.symbol = asset["symbol"]
     try:
-        return await compare_prices(req)
+        return await compare_prices(req, db)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
     except Exception as e:
@@ -98,57 +103,34 @@ def save(payload: SaveRequest, user: User = Depends(get_current_user)):
     level = payload.isolation_level.upper()
 
     with db_with_isolation(level) as session:
+        asset_row, event_row = resolve_comparison_refs(session, result)
         row = Comparison(
             owner_id=user.id,
-            asset=result.asset,
-            symbol=result.symbol,
+            asset_id=asset_row.id if asset_row else None,
+            event_id=event_row.id if event_row else None,
             interval=result.interval,
             start_date=result.start_date,
             end_date=result.end_date,
-            event_label=result.event_label,
             payload=json.dumps(result.model_dump(), ensure_ascii=False),
             isolation_level=level,
         )
         session.add(row)
         session.flush()
-        row_id = row.id
-        created_at = row.created_at.isoformat() if row.created_at else ""
-
-    return ComparisonSummary(
-        id=row_id,
-        asset=result.asset,
-        symbol=result.symbol,
-        interval=result.interval,
-        start_date=result.start_date,
-        end_date=result.end_date,
-        event_label=result.event_label,
-        isolation_level=level,
-        created_at=created_at,
-    )
+        row.asset = asset_row
+        row.event = event_row
+        return comparison_summary(row)
 
 
 @router.get("/comparisons", response_model=list[ComparisonSummary])
 def list_comparisons(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     rows = (
         db.query(Comparison)
+        .options(joinedload(Comparison.asset), joinedload(Comparison.event))
         .filter(Comparison.owner_id == user.id)
         .order_by(Comparison.created_at.desc())
         .all()
     )
-    return [
-        ComparisonSummary(
-            id=r.id,
-            asset=r.asset,
-            symbol=r.symbol,
-            interval=r.interval,
-            start_date=r.start_date,
-            end_date=r.end_date,
-            event_label=r.event_label,
-            isolation_level=r.isolation_level,
-            created_at=r.created_at.isoformat() if r.created_at else "",
-        )
-        for r in rows
-    ]
+    return [comparison_summary(row) for row in rows]
 
 
 @router.get("/comparisons/{comparison_id}", response_model=CompareResult)

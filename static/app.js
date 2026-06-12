@@ -45,7 +45,7 @@ $("auth-form").addEventListener("submit", async (e) => {
       setMsg($("auth-msg"), "Konto utworzone. Mozesz sie zalogowac.", true);
       return;
     }
-    // login -> OAuth2 form
+    
     const form = new URLSearchParams({ username, password });
     const r = await fetch(`${API}/auth/login`, {
       method: "POST",
@@ -168,7 +168,6 @@ function fmt(n) {
   return Number(n).toLocaleString("pl-PL", { maximumFractionDigits: 4 });
 }
 
-/** Konwertuje timestamp API (YYYY-MM-DD lub YYYY-MM-DD HH:MM) na DD.MM.YYYY. */
 function formatDate(ts) {
   if (!ts) return "";
   const datePart = String(ts).split(" ")[0];
@@ -288,7 +287,16 @@ $("save-db").addEventListener("click", async () => {
         isolation_level: $("isolation").value,
       }),
     });
-    if (!r.ok) throw new Error((await r.json()).detail || "Blad zapisu");
+    if (!r.ok) {
+      let detail = "Blad zapisu";
+      try {
+        const err = await r.json();
+        detail = err.detail || detail;
+      } catch {
+        detail = (await r.text()).slice(0, 120) || detail;
+      }
+      throw new Error(detail);
+    }
     const saved = await r.json();
     setMsg($("export-msg"), `Zapisano w bazie (id=${saved.id}, izolacja: ${saved.isolation_level})`, true);
     await loadSaved();

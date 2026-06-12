@@ -27,7 +27,7 @@ Poniżej mapowanie wymagań z zadania na konkretne pliki w kodzie.
 | Pobieranie danych z **CoinCap API** | ✅ | `app/clients.py` → `fetch_coincap()` |
 | Pobieranie danych z **Binance API** | ✅ | `app/clients.py` → `fetch_binance()` |
 | Wybór **zakresu dat** (od–do) | ✅ | `app/comparison.py` → `get_date_range()`, UI w `static/index.html` |
-| Wybór okresu **±N dni wokół wydarzenia** | ✅ | `app/data.py` → słownik `EVENTS`, `app/comparison.py` |
+| Wybór okresu **±N dni wokół wydarzenia** | ✅ | tabela `events` w MySQL, `app/comparison.py` |
 | **Porównanie** danych z obu źródeł | ✅ | `app/comparison.py` → `compare_prices()` |
 | Eksport do **JSON** | ✅ | `app/export.py` → `to_json()`, endpoint w `app/routes.py` |
 | Eksport do **XML** | ✅ | `app/export.py` → `to_xml()`, endpoint w `app/routes.py` |
@@ -67,11 +67,12 @@ Integracja systemow/
 │   ├── main.py         ← start aplikacji FastAPI
 │   ├── config.py       ← ustawienia z pliku .env
 │   ├── database.py     ← połączenie z MySQL, poziomy izolacji
-│   ├── models.py       ← tabele w bazie (User, Comparison)
+│   ├── models.py       ← tabele w bazie (User, Asset, Event, Comparison)
+│   ├── seed_data.py    ← dane startowe do seedowania assets/events
 │   ├── schemas.py      ← modele danych API (request/response)
 │   ├── security.py     ← hasła i tokeny JWT
 │   ├── routes.py       ← wszystkie endpointy REST
-│   ├── data.py         ← lista kryptowalut i wydarzeń
+│   ├── data.py         ← odczyt słowników z MySQL i helpery porównań
 │   ├── clients.py      ← pobieranie cen z CoinCap i Binance
 │   ├── comparison.py   ← logika porównania i statystyk
 │   └── export.py       ← eksport wyniku do JSON i XML
@@ -106,23 +107,25 @@ Używamy prostego `os.getenv()` zamiast skomplikowanego pydantic-settings — wy
 - `SessionLocal` — fabryka sesji bazy,
 - `get_db()` — dependency FastAPI, daje sesję na czas jednego requestu,
 - `db_with_isolation(level)` — context manager, który otwiera połączenie z wybranym **poziomem izolacji transakcji** (`READ UNCOMMITTED`, `READ COMMITTED`, `REPEATABLE READ`, `SERIALIZABLE`),
-- `init_db()` — tworzy tabele na podstawie modeli ORM.
+- `init_db()` — tworzy tabele na podstawie modeli ORM i seeduje `assets`/`events` z `seed_data.py`.
 
 **Dlaczego MySQL zamiast SQLite?**  
 SQLite nie obsługuje poprawnie wszystkich 4 poziomów izolacji wymaganych w zadaniu. MySQL w XAMPP obsługuje je w pełni i jest łatwy do uruchomienia lokalnie.
 
 ### `app/models.py`
-Dwie tabele ORM:
+Cztery tabele ORM połączone relacjami:
 
-**`users`** — konta użytkowników:
-- `username`, `hashed_password` (hasło nigdy nie jest zapisywane jawnym tekstem),
-- `created_at`.
+**`users`** — konta użytkowników (`username`, `hashed_password`, `created_at`).
+
+**`assets`** — słownik kryptowalut (`coincap_id`, `binance_symbol`, `name`).
+
+**`events`** — słownik wydarzeń historycznych (`event_key`, `label`, `event_date`).
 
 **`comparisons`** — zapisane porównania:
-- parametry (`asset`, `symbol`, `interval`, daty, etykieta wydarzenia),
+- `owner_id`, `asset_id`, `event_id` — klucze obce,
+- `interval`, `start_date`, `end_date` — parametry okna czasowego,
 - `payload` — pełny wynik porównania jako JSON w kolumnie TEXT,
-- `isolation_level` — jaki poziom izolacji użyto przy zapisie,
-- `owner_id` — powiązanie z użytkownikiem.
+- `isolation_level` — poziom izolacji użyty przy zapisie.
 
 ### `app/schemas.py`
 Modele Pydantic opisujące dane wysyłane i odbierane przez API (walidacja JSON). Np. `CompareRequest` (co użytkownik wysyła przy porównaniu), `CompareResult` (pełny wynik), `ComparisonStats` (statystyki).
@@ -152,12 +155,9 @@ Wszystkie endpointy w jednym pliku (prostsza struktura niż osobne routery):
 
 Endpointy `/compare`, `/export/*`, `/save`, `/comparisons` wymagają zalogowania (JWT).
 
-### `app/data.py`
-Stałe dane aplikacji:
-- **`ASSETS`** — 14 kryptowalut z mapowaniem `id` (CoinCap) ↔ `symbol` (Binance, np. `bitcoin` → `BTCUSDT`),
-- **`EVENTS`** — 9 ważnych wydarzeń (COVID, Tesla kupuje BTC, upadek FTX itd.) z datą, wokół której budowany jest okres ±N dni.
-
-Wydarzenia są w kodzie (słownik), a nie w bazie — bo to stała lista, która się nie zmienia.
+### `app/seed_data.py` i `app/data.py`
+- **`seed_data.py`** — stałe listy `ASSETS` i `EVENTS` używane jednorazowo przy starcie do wypełnienia tabel w MySQL.
+- **`data.py`** — odczyt słowników z bazy (`get_assets_list`, `get_events_list`) oraz helpery do zapisu/listowania porównań.
 
 ### `app/clients.py`
 Integracja z zewnętrznymi API:
@@ -255,14 +255,31 @@ app.js ──► wykres + tabela + statystyki
 | hashed_password | VARCHAR(255) | zahashowane hasło |
 | created_at | DATETIME | data rejestracji |
 
+**assets**
+| Kolumna | Typ | Opis |
+|---|---|---|
+| id | INT PK | identyfikator |
+| coincap_id | VARCHAR(64) | id w CoinCap (np. `bitcoin`) |
+| binance_symbol | VARCHAR(32) | symbol na Binance (np. `BTCUSDT`) |
+| name | VARCHAR(128) | nazwa wyświetlana |
+
+**events**
+| Kolumna | Typ | Opis |
+|---|---|---|
+| id | INT PK | identyfikator |
+| event_key | VARCHAR(64) | klucz wydarzenia (np. `ftx_collapse`) |
+| label | VARCHAR(255) | opis wydarzenia |
+| event_date | DATE | data wydarzenia |
+
 **comparisons**
 | Kolumna | Typ | Opis |
 |---|---|---|
 | id | INT PK | identyfikator |
 | owner_id | INT FK | użytkownik |
-| asset, symbol, interval | VARCHAR | parametry porównania |
+| asset_id | INT FK | kryptowaluta |
+| event_id | INT FK | wydarzenie (opcjonalnie) |
+| interval | VARCHAR | interwał (np. `d1`) |
 | start_date, end_date | VARCHAR | zakres dat |
-| event_label | VARCHAR | nazwa wydarzenia (opcjonalnie) |
 | payload | TEXT | pełny wynik JSON |
 | isolation_level | VARCHAR | użyty poziom izolacji |
 | created_at | DATETIME | data zapisu |
@@ -300,7 +317,7 @@ Dzięki temu transakcja zapisu działa w wybranym poziomie izolacji — zgodnie 
 | `os.getenv()` w `config.py` | Wystarczające na projekt, bez zbędnych abstrakcji |
 | CoinCap + Binance | Dwa różne, niezależne źródła danych — spełnia wymaganie integracji systemów |
 | Cena otwarcia na Binance | Lepsza zgodność z danymi CoinCap niż cena zamknięcia |
-| Wydarzenia w `data.py` | Stała lista, nie wymaga CRUD w bazie |
+| `seed_data.py` + tabele `assets`/`events` | Słowniki w MySQL z seedem przy starcie; spełnia wymóg ≥3 połączonych tabel |
 | Payload jako JSON w TEXT | Prosty sposób zapisu całego wyniku bez dodatkowych tabel |
 | MySQL/XAMPP | Pełna obsługa poziomów izolacji, łatwe uruchomienie na Windows |
 | Frontend bez React/Vue | Mniej zależności, czytelny kod dla prowadzącego |

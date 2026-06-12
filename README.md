@@ -57,7 +57,7 @@ Jeśli w XAMPP ustawiłeś hasło dla `root`, użyj:
 DATABASE_URL=mysql+pymysql://root:TWOJE_HASLO@localhost:3306/crypto?charset=utf8mb4
 ```
 
-Przy pierwszym starcie aplikacja sama utworzy tabele (`users`, `comparisons`).
+Przy pierwszym starcie aplikacja sama utworzy tabele (`users`, `assets`, `events`, `comparisons`) i zaseeduje słowniki kryptowalut oraz wydarzeń.
 
 ### Uruchomienie — Windows
 
@@ -169,7 +169,7 @@ Konfiguracja środowiska (IDE, XAMPP, `.env`) do uruchomienia kodu:
 ```
 app/
   main.py, config.py, database.py, models.py, schemas.py
-  security.py, routes.py, data.py, clients.py
+  security.py, routes.py, data.py, seed_data.py, clients.py
   comparison.py, export.py
 static/           # frontend (HTML, JS, CSS)
 scripts/

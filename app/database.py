@@ -44,7 +44,39 @@ def db_with_isolation(level):
         conn.close()
 
 
-def init_db():
-    from . import models  # noqa: F401
+def seed_reference_data():
+    from .models import Asset, Event
+    from .seed_data import ASSETS, EVENTS
 
+    session = SessionLocal()
+    try:
+        if session.query(Asset).count() == 0:
+            for row in ASSETS:
+                session.add(
+                    Asset(
+                        coincap_id=row["id"],
+                        binance_symbol=row["symbol"],
+                        name=row["name"],
+                    )
+                )
+        if session.query(Event).count() == 0:
+            for key, row in EVENTS.items():
+                session.add(
+                    Event(
+                        event_key=key,
+                        label=row["label"],
+                        event_date=row["date"],
+                    )
+                )
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
+
+def init_db():
+    from . import models
     Base.metadata.create_all(bind=engine)
+    seed_reference_data()

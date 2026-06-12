@@ -17,6 +17,8 @@ def to_xml(result: CompareResult):
     meta = ET.SubElement(root, "meta")
     ET.SubElement(meta, "start_date").text = result.start_date
     ET.SubElement(meta, "end_date").text = result.end_date
+    if result.event_id:
+        ET.SubElement(meta, "event_id").text = result.event_id
     if result.event_label:
         ET.SubElement(meta, "event_label").text = result.event_label
 
