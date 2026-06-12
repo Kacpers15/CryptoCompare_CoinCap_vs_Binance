@@ -161,6 +161,9 @@ i SERIALIZABLE.
 Szczegółowy opis architektury, mapowanie wymagań na kod i uzasadnienie decyzji:
 → **[projekt.md](projekt.md)**
 
+Konfiguracja środowiska (IDE, XAMPP, `.env`) do uruchomienia kodu:
+→ **[ReadMe.txt](ReadMe.txt)**
+
 ## Struktura projektu
 
 ```

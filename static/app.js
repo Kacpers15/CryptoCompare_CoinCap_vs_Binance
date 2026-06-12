@@ -155,6 +155,7 @@ $("run").addEventListener("click", async () => {
     setMsg($("compare-msg"), "");
   } catch (err) {
     setMsg($("compare-msg"), err.message);
+    $("results").classList.add("hidden");
   }
 });
 

@@ -1,7 +1,7 @@
 from datetime import datetime, time, timedelta, timezone
 
 from . import clients
-from .data import EVENTS
+from .data import EVENTS, get_asset
 from .schemas import CompareRequest, CompareResult, ComparisonStats, PricePoint
 
 
@@ -48,6 +48,12 @@ async def compare_prices(req):
 
     coincap = await clients.fetch_coincap(req.asset, req.interval, start_ms, end_ms)
     binance = await clients.fetch_binance(req.symbol, req.interval, start_ms, end_ms)
+
+    if not coincap and not binance:
+        asset_info = get_asset(req.asset)
+        name = asset_info["name"] if asset_info else req.asset
+        raise ValueError(f"Brak danych w tym okresie czasu dla {name}")
+
     all_keys = sorted(set(coincap.keys()) | set(binance.keys()))
 
     series = []

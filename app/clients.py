@@ -27,6 +27,8 @@ async def fetch_coincap(asset, interval, start_ms, end_ms):
 
     async with httpx.AsyncClient(timeout=30) as client:
         resp = await client.get(url, params=params, headers=headers)
+        if resp.status_code == 404:
+            return {}
         if resp.status_code != 200:
             raise Exception(f"CoinCap blad {resp.status_code}: {resp.text[:150]}")
 
